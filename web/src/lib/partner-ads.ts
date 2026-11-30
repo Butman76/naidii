@@ -1,5 +1,6 @@
 import type PocketBase from "pocketbase";
 import { createPocketBase } from "./pocketbase";
+import { readAdsDisabled } from "./site-settings";
 
 export interface PartnerAd {
   id: string;
@@ -19,6 +20,14 @@ export interface AdminPartnerAd extends PartnerAd {
 // как в specialists.ts/catalog.ts, а не общий pbClient из auth-client.ts.
 export async function fetchActivePartnerAds(): Promise<PartnerAd[]> {
   const pb = createPocketBase();
+
+  // Глобальный «рубильник» из /admin → «Реклама»: если админ выключил блок,
+  // лента не показывается ни на одной странице. Все три страницы с рекламой
+  // (главная, /specialists, /services) берут данные отсюда, поэтому проверка
+  // здесь — единая точка контроля. Смотрим до выборки баннеров, чтобы не
+  // тянуть их из базы, когда реклама всё равно скрыта.
+  if (await readAdsDisabled(pb)) return [];
+
   const records = await pb.collection("partner_ads").getFullList({
     filter: "active = true",
     sort: "sort_order",

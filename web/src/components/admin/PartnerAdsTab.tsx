@@ -9,6 +9,7 @@ import {
   togglePartnerAdActive,
   type AdminPartnerAd,
 } from "@/lib/partner-ads";
+import { readAdsDisabled, writeAdsDisabled } from "@/lib/site-settings";
 
 // Вкладка "Реклама" в /admin — ручное управление баннерами сторонних
 // контор (курсы по ИИ, агентства автоматизации) в бегущей ленте на
@@ -23,11 +24,19 @@ export default function PartnerAdsTab() {
   const [saving, setSaving] = useState(false);
   const [companyName, setCompanyName] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
+  // Глобальный «рубильник» всей ленты (см. lib/site-settings.ts): true —
+  // реклама скрыта на всех страницах, независимо от статуса отдельных
+  // баннеров. null — ещё не загрузили (галочка заблокирована).
+  const [adsDisabled, setAdsDisabled] = useState<boolean | null>(null);
+  const [toggleBusy, setToggleBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(() => {
-    return fetchAllPartnerAds(pbClient)
-      .then(setAds)
+    return Promise.all([fetchAllPartnerAds(pbClient), readAdsDisabled(pbClient)])
+      .then(([list, disabled]) => {
+        setAds(list);
+        setAdsDisabled(disabled);
+      })
       .catch((err) => {
         if (err?.isAbort) return;
         setError("Не удалось загрузить список баннеров.");
@@ -90,8 +99,43 @@ export default function PartnerAdsTab() {
     }
   }
 
+  // Переключатель всей ленты разом (галочка сверху). Не трогает отдельные
+  // баннеры: их active-статусы остаются как есть, при снятии галочки лента
+  // вернётся в прежнем виде.
+  async function toggleGlobal(next: boolean) {
+    setToggleBusy(true);
+    setError(null);
+    try {
+      await writeAdsDisabled(pbClient, next);
+      setAdsDisabled(next);
+    } catch {
+      setError("Не удалось изменить глобальный переключатель рекламы.");
+    } finally {
+      setToggleBusy(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-5">
+      <label className="flex cursor-pointer items-start gap-2.5 rounded border border-zinc-300 bg-amber-50 p-4">
+        <input
+          type="checkbox"
+          checked={adsDisabled === true}
+          disabled={adsDisabled === null || toggleBusy}
+          onChange={(e) => toggleGlobal(e.target.checked)}
+          className="mt-0.5 h-4 w-4 shrink-0"
+        />
+        <span>
+          <span className="block text-xs font-semibold text-zinc-900">
+            Отключить блок баннерной рекламы на всех страницах сайта
+          </span>
+          <span className="mt-0.5 block text-[11px] text-zinc-600">
+            Галочка полностью скрывает бегущую ленту рекламы (главная, каталог
+            специалистов, каталог услуг), не удаляя сами баннеры — их можно
+            вернуть, сняв галочку.
+          </span>
+        </span>
+      </label>
       <form
         onSubmit={handleCreate}
         className="flex flex-col gap-3 rounded border border-zinc-200 bg-zinc-50 p-4 sm:flex-row sm:items-end sm:flex-wrap"

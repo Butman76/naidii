@@ -7,6 +7,7 @@ import {
   KIND_LABELS, STATUS_LABELS, deleteNews, fetchAdminNews, formatNewsDate, newsSnippet, saveNews, slugify, uploadNewsImage,
   type NewsDraft, type NewsKind, type NewsPost, type NewsStatus,
 } from "@/lib/news";
+import type { NewsPrefill } from "@/lib/news-finder";
 import MarkdownEditor from "@/components/MarkdownEditor";
 import CopyKey from "./CopyKey";
 
@@ -51,14 +52,16 @@ function ToolKey({ colors, onClick, children, disabled, className = "" }: {
   );
 }
 
-function Editor({ post, onClose, onSaved }: { post: NewsPost | null; onClose: () => void; onSaved: () => void }) {
+function Editor({ post, prefill, onClose, onSaved }: { post: NewsPost | null; prefill?: NewsPrefill | null; onClose: () => void; onSaved: () => void }) {
   const [draft, setDraft] = useState<NewsDraft>(() =>
     post
       ? {
           title: post.title, slug: post.slug, kind: post.kind, excerpt: post.excerpt, body: post.body, status: post.status,
           publishedAt: toLocalInput(post.publishedAt), thumbnail: null, removeThumbnail: false,
         }
-      : emptyDraft()
+      : prefill
+        ? { ...emptyDraft(), title: prefill.title, slug: slugify(prefill.title), excerpt: prefill.announce, body: prefill.body }
+        : emptyDraft()
   );
   const [slugTouched, setSlugTouched] = useState(Boolean(post));
   const [busy, setBusy] = useState(false);
@@ -220,10 +223,18 @@ const MODERATION_CHECKLIST = [
   "Заголовок честный и соответствует тексту.",
 ];
 
-export default function NewsTab() {
+export default function NewsTab({ prefill, onPrefillConsumed }: { prefill?: NewsPrefill | null; onPrefillConsumed?: () => void } = {}) {
   const [posts, setPosts] = useState<NewsPost[] | null>(null);
-  const [editing, setEditing] = useState<NewsPost | "new" | null>(null);
+  // Черновик из «Поиска новостей» открывает редактор новой публикации сразу.
+  // Вкладка монтируется заново при каждом переходе, поэтому начального
+  // состояния достаточно — ничего не сохраняем, публикует админ своей кнопкой.
+  const [editing, setEditing] = useState<NewsPost | "new" | null>(prefill ? "new" : null);
   const [error, setError] = useState("");
+
+  function closeEditor() {
+    setEditing(null);
+    onPrefillConsumed?.();
+  }
 
   const load = useCallback(async () => {
     try {
@@ -273,8 +284,9 @@ export default function NewsTab() {
     return (
       <Editor
         post={editing === "new" ? null : editing}
-        onClose={() => setEditing(null)}
-        onSaved={() => { setEditing(null); void load(); }}
+        prefill={editing === "new" ? prefill : null}
+        onClose={closeEditor}
+        onSaved={() => { closeEditor(); void load(); }}
       />
     );
   }

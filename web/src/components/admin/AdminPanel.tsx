@@ -23,9 +23,11 @@ import PartnerAdsTab from "./PartnerAdsTab";
 import ProspectsTab from "./ProspectsTab";
 import EventsTab from "./EventsTab";
 import NewsTab from "./NewsTab";
+import NewsFinderTab from "./NewsFinderTab";
 import UnclaimedTab from "./UnclaimedTab";
+import type { NewsPrefill } from "@/lib/news-finder";
 
-type Tab = "profiles" | "types" | "reviews" | "landing" | "users" | "disputes" | "plans" | "log" | "logins" | "ads" | "prospects" | "events" | "news" | "unclaimed";
+type Tab = "profiles" | "types" | "reviews" | "landing" | "users" | "disputes" | "plans" | "log" | "logins" | "ads" | "prospects" | "events" | "news" | "newsfind" | "unclaimed";
 
 function formatDate(iso: string): string {
   if (!iso) return "—";
@@ -104,6 +106,8 @@ export default function AdminPanel() {
   const [openDisputeLeadId, setOpenDisputeLeadId] = useState<string | null>(null);
   const [plans, setPlans] = useState<SpecialistPlanRow[] | null>(null);
   const [landingPending, setLandingPending] = useState<number | undefined>(undefined);
+  // Черновик из «Поиска новостей» → редактор вкладки «Новости».
+  const [newsPrefill, setNewsPrefill] = useState<NewsPrefill | null>(null);
 
   const isAdmin = user?.role === "admin";
 
@@ -426,6 +430,7 @@ export default function AdminPanel() {
     ...(isAdmin ? [{ id: "prospects" as Tab, label: "База исполнителей" }] : []),
     ...(isAdmin ? [{ id: "events" as Tab, label: "AI-события" }] : []),
     ...(isAdmin ? [{ id: "news" as Tab, label: "Новости" }] : []),
+    ...(isAdmin ? [{ id: "newsfind" as Tab, label: "Поиск новостей" }] : []),
     ...(isAdmin ? [{ id: "unclaimed" as Tab, label: "Неподтверждённые карточки" }] : []),
   ];
 
@@ -446,7 +451,7 @@ export default function AdminPanel() {
     },
     {
       label: "Контент",
-      ids: ["news", "events", "ads"],
+      ids: ["news", "newsfind", "events", "ads"],
       colors: { "--c1": "#d946ef", "--c2": "#8b5cf6", "--cd": "#581c87", "--cs": "rgba(217,70,239,0.7)" },
     },
     {
@@ -458,7 +463,7 @@ export default function AdminPanel() {
   const TAB_ICONS: Record<Tab, string> = {
     profiles: "🧑‍💼", types: "🧩", reviews: "⭐", landing: "🚀", disputes: "⚖️",
     users: "👥", prospects: "🎯", unclaimed: "🏷️", logins: "🔑",
-    news: "📰", events: "📅", ads: "📣",
+    news: "📰", newsfind: "🔎", events: "📅", ads: "📣",
     plans: "💎", log: "📜",
   };
 
@@ -1038,7 +1043,16 @@ export default function AdminPanel() {
 
           {tab === "events" && isAdmin && <EventsTab />}
 
-          {tab === "news" && isAdmin && <NewsTab />}
+          {tab === "news" && isAdmin && <NewsTab prefill={newsPrefill} onPrefillConsumed={() => setNewsPrefill(null)} />}
+
+          {tab === "newsfind" && isAdmin && (
+            <NewsFinderTab
+              onOpenInEditor={(prefill) => {
+                setNewsPrefill(prefill);
+                setTab("news");
+              }}
+            />
+          )}
 
           {tab === "unclaimed" && isAdmin && <UnclaimedTab />}
         </div>

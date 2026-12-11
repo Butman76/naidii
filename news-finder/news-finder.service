@@ -1,0 +1,18 @@
+[Unit]
+Description=Naidii news-finder (поиск новостей с ИИ)
+After=network-online.target pb-naidii.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/news-finder
+EnvironmentFile=/opt/news-finder/.env
+ExecStart=/opt/news-finder/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8095
+Restart=always
+RestartSec=3
+# сервис ходит только в интернет и на localhost, прав root не требует
+User=root
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

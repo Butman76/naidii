@@ -53,7 +53,13 @@ def token(force: bool = False) -> str:
 
 
 def chat(messages: list, temperature: float = 0.3, max_tokens: int = 4000) -> str:
-    """Один запрос к модели. При 401 один раз обновляет токен и повторяет."""
+    """Один запрос к модели. Повторяет при 401 (протух токен) и при 429.
+
+    429 «Too Many Requests» Сбер отдаёт, когда порции оценки идут подряд:
+    тот же запрос через пару секунд проходит. Без повтора лимит на одной
+    порции рушил всю оценку и английские новости показывались без перевода
+    (проверено на бою 2026-12-11).
+    """
     body = {
         "model": config.GIGACHAT_MODEL,
         "messages": messages,
@@ -61,11 +67,16 @@ def chat(messages: list, temperature: float = 0.3, max_tokens: int = 4000) -> st
         "max_tokens": max_tokens,
     }
     url = config.GIGACHAT_BASE_URL + "/chat/completions"
-    for attempt in (1, 2):
-        headers = {"Authorization": "Bearer " + token(force=(attempt == 2)), "Content-Type": "application/json"}
+    token_value = token()
+    for attempt in (1, 2, 3):
+        headers = {"Authorization": "Bearer " + token_value, "Content-Type": "application/json"}
         with httpx.Client(timeout=config.LLM_TIMEOUT) as client:
             res = client.post(url, headers=headers, json=body)
-        if res.status_code == 401 and attempt == 1:
+        if res.status_code == 401 and attempt < 3:
+            token_value = token(force=True)
+            continue
+        if res.status_code == 429 and attempt < 3:
+            time.sleep(2 * attempt)
             continue
         if res.status_code != 200:
             raise GigaChatError(f"GigaChat {res.status_code}: {res.text[:200]}")
@@ -74,7 +85,7 @@ def chat(messages: list, temperature: float = 0.3, max_tokens: int = 4000) -> st
             return data["choices"][0]["message"]["content"]
         except (KeyError, IndexError):
             raise GigaChatError("GigaChat вернул неожиданный ответ без choices.")
-    raise GigaChatError("GigaChat: не удалось авторизоваться.")
+    raise GigaChatError("GigaChat: не удалось получить ответ (лимит запросов или авторизация).")
 
 
 def _strip_fences(text: str) -> str:

@@ -15,11 +15,15 @@ const FINDER_URL = "http://127.0.0.1:8095"
 // Это НЕ суперпользователь PocketBase: в Naidii вся админка работает на обычной
 // коллекции users, поэтому $apis.requireSuperuserAuth() тут не подходит и
 // проверка роли делается вручную.
+//
+// Отказ бросаем исключением, а не «return c.json(...)»: c.json() возвращает
+// null, поэтому признак отказа по возвращённому значению не работает
+// (проверено на бою 2026-12-11 — обработчик продолжал выполняться и дописывал
+// второй ответ поверх 401). Исключение гарантированно прерывает обработчик.
 function requireAdmin(c) {
   const auth = c.get("authRecord")
-  if (!auth) return c.json(401, { message: "Требуется вход." })
-  if (auth.getString("role") !== "admin") return c.json(403, { message: "Только для администратора." })
-  return null
+  if (!auth) throw new UnauthorizedError("Требуется вход.")
+  if (auth.getString("role") !== "admin") throw new ForbiddenError("Только для администратора.")
 }
 
 // forward пересылает запрос в сервис news-finder (Python/FastAPI, слушает
@@ -44,11 +48,12 @@ function forward(c, path, body) {
     return c.json(502, { message: "Сервис поиска новостей недоступен: " + err })
   }
 
-  let payload
-  try {
-    payload = typeof res.json === "function" ? res.json() : JSON.parse(String(res.body))
-  } catch (_) {
-    payload = { message: String(res.body || "").slice(0, 500) }
+  // $http.send возвращает { statusCode, headers, raw, json, body }: json — уже
+  // разобранное тело, raw — тело строкой, а body — сырые байты (массив чисел),
+  // поэтому разбирать тело из res.body нельзя.
+  let payload = res.json
+  if (payload === null || payload === undefined) {
+    payload = { message: String(res.raw || "").slice(0, 500) }
   }
   return c.json(res.statusCode || 502, payload)
 }

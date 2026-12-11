@@ -18,28 +18,24 @@
 
 routerAdd("POST", "/api/news-finder/search", (c) => {
   const lib = require(`${__hooks}/news_finder_lib.js`)
-  const deny = lib.requireAdmin(c)
-  if (deny) return deny
+  lib.requireAdmin(c)
   return lib.forward(c, "/search", $apis.requestInfo(c).data)
 }, $apis.requireAuth())
 
 routerAdd("POST", "/api/news-finder/rewrite", (c) => {
   const lib = require(`${__hooks}/news_finder_lib.js`)
-  const deny = lib.requireAdmin(c)
-  if (deny) return deny
+  lib.requireAdmin(c)
   return lib.forward(c, "/rewrite", $apis.requestInfo(c).data)
 }, $apis.requireAuth())
 
 routerAdd("POST", "/api/news-finder/reject", (c) => {
   const lib = require(`${__hooks}/news_finder_lib.js`)
-  const deny = lib.requireAdmin(c)
-  if (deny) return deny
+  lib.requireAdmin(c)
   return lib.forward(c, "/reject", $apis.requestInfo(c).data)
 }, $apis.requireAuth())
 
 routerAdd("GET", "/api/news-finder/health", (c) => {
   const lib = require(`${__hooks}/news_finder_lib.js`)
-  const deny = lib.requireAdmin(c)
-  if (deny) return deny
+  lib.requireAdmin(c)
   return lib.forward(c, "/health", null)
 }, $apis.requireAuth())

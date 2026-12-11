@@ -6,6 +6,9 @@ out/
 .env.*.local
 *.log
 pb_data/
+# виртуальное окружение Python-сервиса news-finder (создаётся на сервере)
+venv/
+__pycache__/
 
 # Личный рабочий файл пользователя, не для репозитория
 COVER_ART_CHECKLIST.docx

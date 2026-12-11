@@ -5,9 +5,11 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/news-finder
-EnvironmentFile=/opt/news-finder/.env
-ExecStart=/opt/news-finder/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8095
+# код сервиса лежит прямо в репозитории проекта, чтобы обновляться обычным
+# git pull (deploy = git pull + перезапуск). venv и .env рядом, в git их нет.
+WorkingDirectory=/opt/naidii/news-finder
+EnvironmentFile=/opt/naidii/news-finder/.env
+ExecStart=/opt/naidii/news-finder/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8095
 Restart=always
 RestartSec=3
 # сервис ходит только в интернет и на localhost, прав root не требует

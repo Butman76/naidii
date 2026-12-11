@@ -34,9 +34,10 @@ log = logging.getLogger("news-finder")
 
 app = FastAPI(title="Naidii news-finder", docs_url=None, redoc_url=None)
 
-# сколько кандидатов оценивает GigaChat за один запрос (режем на порции,
-# чтобы не упереться в лимит токенов ответа модели)
-SCORE_CHUNK = 30
+# сколько кандидатов оценивает GigaChat за один запрос. Держим порцию
+# небольшой: на 30 новостях ответ модели не влезал в лимит токенов и приходил
+# обрезанным (проверено на бою 2026-12-11), а каждая порция — отдельный запрос.
+SCORE_CHUNK = 10
 
 
 def guard(x_internal_secret: str = Header(default="")) -> None:
@@ -152,7 +153,8 @@ def _keyword_ok(text, keywords):
 
 
 def _score_with_gigachat(items):
-    """Оценка релевантности и перевод. Возвращает dict n->{...}; при сбое — None."""
+    """Оценка релевантности и перевод по порциям. Возвращает dict n->{...};
+    пустой dict, если ни одна порция не разобралась."""
     scored = {}
     for start in range(0, len(items), SCORE_CHUNK):
         chunk = items[start : start + SCORE_CHUNK]
@@ -173,13 +175,18 @@ def _score_with_gigachat(items):
             "Названия компаний и продуктов оставлять в оригинале."
         )
         user = "Список новостей:\n" + "\n".join(lines)
-        data = gigachat.chat_json(
-            [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            temperature=0.2,
-            max_tokens=6000,
-        )
+        try:
+            data = gigachat.chat_json(
+                [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                temperature=0.2,
+                max_tokens=4000,
+            )
+        except Exception as err:  # noqa: BLE001 — одна кривая порция не рушит весь поиск
+            log.warning("порция %s не оценилась: %s", start, err)
+            continue
         if not isinstance(data, list):
-            raise gigachat.GigaChatError("GigaChat вернул не список.")
+            log.warning("GigaChat вернул не список (порция с %s)", start)
+            continue
         for row in data:
             try:
                 n = int(row.get("n"))
@@ -276,9 +283,13 @@ def search(payload: dict = Body(default={}), x_internal_secret: str = Header(def
 
     warning = ""
     if unique:
-        # 6. одна-две порции оценки в GigaChat
+        # 6. порции оценки в GigaChat (по SCORE_CHUNK новостей)
         try:
             scored = _score_with_gigachat(unique)
+            if not scored:
+                # ни одна порция не разобралась — лучше показать без оценки,
+                # чем вернуть пустой список
+                raise gigachat.GigaChatError("ответ GigaChat не разобран")
             ranked = []
             for i, row in enumerate(unique, 1):
                 verdict = scored.get(i)

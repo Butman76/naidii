@@ -16,26 +16,26 @@
 // Секрет задаётся переменной окружения NEWS_FINDER_SECRET у сервиса
 // pb-naidii (см. unit-файл) и тем же значением в .env сервиса news-finder.
 
-routerAdd("POST", "/api/news-finder/search", (c) => {
+routerAdd("POST", "/api/news-finder/search", (e) => {
   const lib = require(`${__hooks}/news_finder_lib.js`)
-  lib.requireAdmin(c)
-  return lib.forward(c, "/search", $apis.requestInfo(c).data)
+  lib.requireAdmin(e)
+  return lib.forward(e, "/search", e.requestInfo().body)
 }, $apis.requireAuth())
 
-routerAdd("POST", "/api/news-finder/rewrite", (c) => {
+routerAdd("POST", "/api/news-finder/rewrite", (e) => {
   const lib = require(`${__hooks}/news_finder_lib.js`)
-  lib.requireAdmin(c)
-  return lib.forward(c, "/rewrite", $apis.requestInfo(c).data)
+  lib.requireAdmin(e)
+  return lib.forward(e, "/rewrite", e.requestInfo().body)
 }, $apis.requireAuth())
 
-routerAdd("POST", "/api/news-finder/reject", (c) => {
+routerAdd("POST", "/api/news-finder/reject", (e) => {
   const lib = require(`${__hooks}/news_finder_lib.js`)
-  lib.requireAdmin(c)
-  return lib.forward(c, "/reject", $apis.requestInfo(c).data)
+  lib.requireAdmin(e)
+  return lib.forward(e, "/reject", e.requestInfo().body)
 }, $apis.requireAuth())
 
-routerAdd("GET", "/api/news-finder/health", (c) => {
+routerAdd("GET", "/api/news-finder/health", (e) => {
   const lib = require(`${__hooks}/news_finder_lib.js`)
-  lib.requireAdmin(c)
-  return lib.forward(c, "/health", null)
+  lib.requireAdmin(e)
+  return lib.forward(e, "/health", null)
 }, $apis.requireAuth())

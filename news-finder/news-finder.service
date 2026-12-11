@@ -12,6 +12,12 @@ EnvironmentFile=/opt/naidii/news-finder/.env
 ExecStart=/opt/naidii/news-finder/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8095
 Restart=always
 RestartSec=3
+# httpx/urllib3 берут корневые сертификаты из своего bundled-набора (certifi),
+# а не из системного, поэтому GigaChat падал с CERTIFICATE_VERIFY_FAILED:
+# сертификатов НУЦ Минцифры там нет. Обе переменные указывают на системный
+# бандл, куда эти сертификаты добавлены через update-ca-certificates.
+Environment=SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+Environment=REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 # сервис ходит только в интернет и на localhost, прав root не требует
 User=root
 NoNewPrivileges=true

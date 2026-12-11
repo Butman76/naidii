@@ -9,7 +9,10 @@ load_dotenv()
 # --- GigaChat ---
 GIGACHAT_AUTH_KEY = os.getenv("GIGACHAT_AUTH_KEY", "")
 GIGACHAT_SCOPE = os.getenv("GIGACHAT_SCOPE", "GIGACHAT_API_PERS")
-GIGACHAT_MODEL = os.getenv("GIGACHAT_MODEL", "GigaChat-Pro")
+# Список доступных моделей аккаунта: GET {GIGACHAT_BASE_URL}/models.
+# «GigaChat-Pro» из старых инструкций там больше нет (404 No such model),
+# актуальные — линейка GigaChat-3 (Lightning/Pro/Ultra) и GigaChat-2.
+GIGACHAT_MODEL = os.getenv("GIGACHAT_MODEL", "GigaChat-3-Pro")
 # OAuth остаётся на ngw.devices.sberbank.ru, а сам чат Сбер переводит на
 # api.giga.chat (старый gigachat.devices.sberbank.ru работает до 24.12.2026).
 # Оба адреса вынесены в переменные, чтобы не переписывать код при смене.

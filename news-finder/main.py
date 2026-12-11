@@ -197,6 +197,51 @@ def _score_with_gigachat(items):
     return scored
 
 
+TRANSLATE_SYSTEM = (
+    "Переведи заголовки новостей на русский язык. Отвечай СТРОГО JSON-массивом "
+    'без пояснений и без ```: [{"n": <номер из списка>, "title_ru": "<перевод до 90 символов>"}]. '
+    "Переводить нужно ВСЕ заголовки. Названия компаний и продуктов оставляй в "
+    "оригинале, ничего не выдумывать."
+)
+
+
+def _translate_titles(rows):
+    """Доперевод заголовков, которые GigaChat оставил на английском.
+
+    Модель иногда переводит описание, но title_ru возвращает равным оригиналу —
+    тогда карточка показывала английский заголовок (проверено на бою
+    2026-12-11). Такие заголовки переводим отдельным коротким запросом.
+    """
+    todo = [
+        r
+        for r in rows
+        if r["lang"] == "en" and (not r["title_ru"].strip() or r["title_ru"].strip() == r["title"].strip())
+    ]
+    if not todo:
+        return
+    lines = [f"{i}. {r['title']}" for i, r in enumerate(todo, 1)]
+    user = "Список заголовков:\n" + "\n".join(lines)
+    try:
+        data = gigachat.chat_json(
+            [{"role": "system", "content": TRANSLATE_SYSTEM}, {"role": "user", "content": user}],
+            temperature=0.2,
+            max_tokens=2000,
+        )
+    except Exception as err:  # noqa: BLE001 — перевод заголовков необязателен
+        log.warning("перевод заголовков не удался: %s", err)
+        return
+    if not isinstance(data, list):
+        return
+    for item in data:
+        try:
+            n = int(item.get("n"))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        title_ru = (item.get("title_ru") or "").strip()
+        if 1 <= n <= len(todo) and title_ru:
+            todo[n - 1]["title_ru"] = title_ru
+
+
 @app.post("/search")
 def search(payload: dict = Body(default={}), x_internal_secret: str = Header(default="")):
     guard(x_internal_secret)
@@ -303,6 +348,9 @@ def search(payload: dict = Body(default={}), x_internal_secret: str = Header(def
                 ranked.append(row)
             ranked.sort(key=lambda r: (r["score"], r["published"] or datetime.min.replace(tzinfo=timezone.utc)), reverse=True)
             unique = ranked
+            # отдельным запросом допереводим заголовки, которые модель оставила
+            # на английском (иначе карточка показывает английский заголовок)
+            _translate_titles(unique)
         except Exception as err:  # noqa: BLE001
             # без GigaChat поиск всё равно отдаёт найденное — с пометкой
             warning = "GigaChat недоступен, показаны новости без оценки: " + str(err)[:200]
